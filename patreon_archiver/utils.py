@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asyncio import sleep
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
 import json
@@ -107,6 +108,11 @@ def _get_shared_params(campaign_id: str) -> dict[str, str]:
     }
 
 
+async def _wait_before_request(sleep_time: float) -> None:
+    if sleep_time > 0:
+        await sleep(sleep_time)
+
+
 async def _get_media(session: AsyncSession, media_id: str, post_id: str) -> MediaData | None:
     try:
         response = await session.get(f'{MEDIA_URI}/{media_id}')
@@ -128,7 +134,8 @@ async def _get_media(session: AsyncSession, media_id: str, post_id: str) -> Medi
 async def save_images(session: AsyncSession,
                       pdd: PostsData,
                       *,
-                      on_message: OnMessage | None = None) -> SaveInfo:
+                      on_message: OnMessage | None = None,
+                      sleep_time: float = 1) -> SaveInfo:
     """
     Save available images and warn about unavailable media metadata.
 
@@ -140,6 +147,8 @@ async def save_images(session: AsyncSession,
         The post data dictionary.
     on_message : OnMessage | None
         Optional callback that receives progress text updates.
+    sleep_time : float
+        Number of seconds to wait between Patreon requests.
 
     Returns
     -------
@@ -156,8 +165,10 @@ async def save_images(session: AsyncSession,
     attrs = cast('ImageFileAttributes', pdd['attributes'])
     if attrs['post_metadata']:
         for index, id_ in enumerate(attrs['post_metadata'].get('image_order') or (), start=1):
+            await _wait_before_request(sleep_time)
             if (data := await _get_media(session, id_, pdd['id'])) is None:
                 continue
+            await _wait_before_request(sleep_time)
             req2 = await session.get(data['attributes']['image_urls']['original'])
             if req2.content is not None:
                 _write_if_new(
@@ -200,7 +211,8 @@ def save_other(pdd: PostsData, *, on_message: OnMessage | None = None) -> SaveIn
 async def save_podcast(session: AsyncSession,
                        pdd: PostsData,
                        *,
-                       on_message: OnMessage | None = None) -> SaveInfo:
+                       on_message: OnMessage | None = None,
+                       sleep_time: float = 1) -> SaveInfo:
     """
     Save podcast posts and warn about unavailable media metadata.
 
@@ -212,6 +224,8 @@ async def save_podcast(session: AsyncSession,
         The post data dictionary.
     on_message : OnMessage | None
         Optional callback that receives progress text updates.
+    sleep_time : float
+        Number of seconds to wait between Patreon requests.
 
     Returns
     -------
@@ -229,16 +243,19 @@ async def save_podcast(session: AsyncSession,
     media_list = pdd.get('relationships', {}).get('media', {}).get('data', [])
     for index, media_ref in enumerate(media_list, start=1):
         media_id = media_ref['id']
+        await _wait_before_request(sleep_time)
         if (media := await _get_media(session, media_id, pdd['id'])) is None:
             continue
         if download_url := media['attributes'].get('download_url'):
             file_name = Path(media['attributes'].get('file_name') or media_id).name
+            await _wait_before_request(sleep_time)
             req2 = await session.get(download_url)
             if req2.content is not None:
                 _write_if_new(target_dir.joinpath(f'{media_id}-{file_name}'), req2.content, 'wb')
         elif (media['attributes'].get('image_urls')
               and (image_url := media['attributes']['image_urls'].get('original'))):
             ext = _get_extension(media['attributes']['mimetype'])
+            await _wait_before_request(sleep_time)
             req2 = await session.get(image_url)
             if req2.content is not None:
                 _write_if_new(target_dir.joinpath(f'{index:02d}-{media_id}.{ext}'), req2.content,
@@ -251,7 +268,8 @@ async def save_podcast(session: AsyncSession,
 async def get_all_posts(campaign_id: str,
                         session: AsyncSession,
                         *,
-                        on_message: OnMessage | None = None) -> AsyncIterator[PostsData]:
+                        on_message: OnMessage | None = None,
+                        sleep_time: float = 1) -> AsyncIterator[PostsData]:
     """
     Yield all posts for a campaign.
 
@@ -263,6 +281,8 @@ async def get_all_posts(campaign_id: str,
         The niquests async session to use for API calls.
     on_message : OnMessage | None
         Optional callback that receives progress text updates.
+    sleep_time : float
+        Number of seconds to wait between Patreon requests.
 
     Yields
     ------
@@ -279,6 +299,7 @@ async def get_all_posts(campaign_id: str,
     if next_uri:
         log.debug('Next URI: %s', next_uri)
     while next_uri:
+        await _wait_before_request(sleep_time)
         if on_message is not None:
             on_message('Fetching next page of posts...')
         req = await session.get(next_uri)

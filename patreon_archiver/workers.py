@@ -131,6 +131,7 @@ async def producer(campaign_id: str,
                    *,
                    on_cleanup: OnMessage | None = None,
                    on_message: OnMessage | None = None,
+                   sleep_time: float = 1,
                    stats: Stats | None = None,
                    use_yt_dlp_for_podcasts: bool,
                    yt_dlp_queue: asyncio.Queue[str | None],
@@ -156,6 +157,8 @@ async def producer(campaign_id: str,
         Optional callback that receives cleanup status updates.
     on_message : OnMessage | None
         Optional callback that receives progress text updates.
+    sleep_time : float
+        Number of seconds to wait between Patreon requests.
     stats : Stats | None
         Optional live statistics object updated as posts are routed.
     use_yt_dlp_for_podcasts : bool
@@ -169,7 +172,10 @@ async def producer(campaign_id: str,
     media_post_types = set(MEDIA_POST_TYPES) | ({'podcast'} if use_yt_dlp_for_podcasts else set())
     seen_uris: set[str] = set()
     try:
-        async for post in get_all_posts(campaign_id, session, on_message=on_message):
+        async for post in get_all_posts(campaign_id,
+                                        session,
+                                        on_message=on_message,
+                                        sleep_time=sleep_time):
             if stop_event.is_set():
                 break
             await _route_post(post,
@@ -279,6 +285,7 @@ async def image_worker(image_queue: asyncio.Queue[PostsData | None],
                        *,
                        on_cleanup: OnMessage | None = None,
                        on_message: OnMessage | None = None,
+                       sleep_time: float = 1,
                        stats: Stats | None = None) -> None:
     """
     Save image posts sequentially.
@@ -297,6 +304,8 @@ async def image_worker(image_queue: asyncio.Queue[PostsData | None],
         Optional callback that receives cleanup status updates.
     on_message : OnMessage | None
         Optional callback that receives progress text updates.
+    sleep_time : float
+        Number of seconds to wait between Patreon requests.
     stats : Stats | None
         Optional live statistics object updated after each saved image post.
     """
@@ -308,7 +317,7 @@ async def image_worker(image_queue: asyncio.Queue[PostsData | None],
                 on_cleanup('Image worker exited.')
             return
         try:
-            await save_images(session, post, on_message=on_message)
+            await save_images(session, post, on_message=on_message, sleep_time=sleep_time)
             if stats is not None:
                 stats.increment(IMAGES_PROCESSED)
         except Exception as error:  # ruff:ignore[blind-except]
@@ -325,6 +334,7 @@ async def podcast_worker(first_exception: list[BaseException],
                          *,
                          on_cleanup: OnMessage | None = None,
                          on_message: OnMessage | None = None,
+                         sleep_time: float = 1,
                          stats: Stats | None = None) -> None:
     """
     Save podcast posts sequentially.
@@ -343,6 +353,8 @@ async def podcast_worker(first_exception: list[BaseException],
         Optional callback that receives cleanup status updates.
     on_message : OnMessage | None
         Optional callback that receives progress text updates.
+    sleep_time : float
+        Number of seconds to wait between Patreon requests.
     stats : Stats | None
         Optional live statistics object updated after each saved podcast post.
     """
@@ -354,7 +366,7 @@ async def podcast_worker(first_exception: list[BaseException],
                 on_cleanup('Podcast worker exited.')
             return
         try:
-            await save_podcast(session, post, on_message=on_message)
+            await save_podcast(session, post, on_message=on_message, sleep_time=sleep_time)
             if stats is not None:
                 stats.increment(PODCASTS_PROCESSED)
         except Exception as error:  # ruff:ignore[blind-except]
@@ -415,6 +427,7 @@ async def run_workers(campaign_id: str,
                       fail: bool,
                       on_cleanup: OnMessage | None = None,
                       on_message: OnMessage | None = None,
+                      sleep_time: float = 1,
                       stats: Stats | None = None,
                       use_yt_dlp_for_podcasts: bool,
                       ydl: AsyncYoutubeDL,
@@ -439,6 +452,8 @@ async def run_workers(campaign_id: str,
         Optional callback that receives cleanup status updates.
     on_message : OnMessage | None
         Optional callback that receives progress text updates.
+    sleep_time : float
+        Number of seconds to wait between Patreon requests.
     stats : Stats | None
         Optional live statistics object. When provided, the producer updates
         ``posts_handled`` and each worker updates its processed counter. The
@@ -476,6 +491,7 @@ async def run_workers(campaign_id: str,
                                      stop_event,
                                      on_cleanup=on_cleanup,
                                      on_message=on_message,
+                                     sleep_time=sleep_time,
                                      stats=stats)),
                     asyncio.create_task(
                         podcast_worker(first_exception,
@@ -484,6 +500,7 @@ async def run_workers(campaign_id: str,
                                        stop_event,
                                        on_cleanup=on_cleanup,
                                        on_message=on_message,
+                                       sleep_time=sleep_time,
                                        stats=stats)),
                     asyncio.create_task(
                         other_worker(first_exception,
@@ -501,6 +518,7 @@ async def run_workers(campaign_id: str,
                  stop_event,
                  on_cleanup=on_cleanup,
                  on_message=on_message,
+                 sleep_time=sleep_time,
                  stats=stats,
                  use_yt_dlp_for_podcasts=use_yt_dlp_for_podcasts,
                  yt_dlp_queue=yt_dlp_queue,

@@ -725,3 +725,61 @@ async def test_run_workers_cancel_watcher_observes_producer_done(mocker: MockerF
                                      use_yt_dlp_for_podcasts=False,
                                      ydl=AsyncMock())
     assert stop_event.is_set()
+
+
+async def test_run_workers_passes_sleep_time(mocker: MockerFixture) -> None:
+    mock_producer = mocker.patch('patreon_archiver.workers.producer', new_callable=AsyncMock)
+    mocker.patch('patreon_archiver.workers.yt_dlp_worker', new_callable=AsyncMock)
+    mock_image_worker = mocker.patch('patreon_archiver.workers.image_worker',
+                                     new_callable=AsyncMock)
+    mock_podcast_worker = mocker.patch('patreon_archiver.workers.podcast_worker',
+                                       new_callable=AsyncMock)
+    mocker.patch('patreon_archiver.workers.other_worker', new_callable=AsyncMock)
+    await workers_module.run_workers('campaign', [],
+                                     AsyncMock(),
+                                     asyncio.Event(),
+                                     fail=False,
+                                     sleep_time=2,
+                                     use_yt_dlp_for_podcasts=False,
+                                     ydl=AsyncMock())
+    assert mock_producer.await_args is not None
+    assert mock_image_worker.await_args is not None
+    assert mock_podcast_worker.await_args is not None
+    assert mock_producer.await_args.kwargs['sleep_time'] == 2
+    assert mock_image_worker.await_args.kwargs['sleep_time'] == 2
+    assert mock_podcast_worker.await_args.kwargs['sleep_time'] == 2
+
+
+async def test_workers_forward_sleep_time(mocker: MockerFixture) -> None:
+    mock_get_all_posts = mocker.patch('patreon_archiver.workers.get_all_posts',
+                                      side_effect=lambda *_args, **_kwargs: _yield_posts())
+    mock_save_images = mocker.patch('patreon_archiver.workers.save_images', new_callable=AsyncMock)
+    mock_save_podcast = mocker.patch('patreon_archiver.workers.save_podcast',
+                                     new_callable=AsyncMock)
+    image_queue: asyncio.Queue[PostsData | None] = asyncio.Queue()
+    podcast_queue: asyncio.Queue[PostsData | None] = asyncio.Queue()
+    await image_queue.put(_post('img', id_='img', post_type='image_file'))
+    await image_queue.put(None)
+    await podcast_queue.put(_post('pod', id_='pod', post_type='podcast'))
+    await podcast_queue.put(None)
+    await workers_module.producer('campaign',
+                                  asyncio.Queue(),
+                                  asyncio.Queue(),
+                                  asyncio.Queue(),
+                                  AsyncMock(),
+                                  asyncio.Event(),
+                                  sleep_time=3,
+                                  use_yt_dlp_for_podcasts=False,
+                                  yt_dlp_queue=asyncio.Queue())
+    await workers_module.image_worker(image_queue, [], AsyncMock(), asyncio.Event(), sleep_time=3)
+    await workers_module.podcast_worker([],
+                                        podcast_queue,
+                                        AsyncMock(),
+                                        asyncio.Event(),
+                                        sleep_time=3)
+    assert mock_get_all_posts.call_args is not None
+    assert mock_save_images.await_args is not None
+    assert mock_save_podcast.await_args is not None
+    assert mock_get_all_posts.call_args.kwargs['sleep_time'] == 3
+    assert mock_save_images.await_args.kwargs['sleep_time'] == 3
+    assert mock_save_podcast.await_args.kwargs['sleep_time'] == 3

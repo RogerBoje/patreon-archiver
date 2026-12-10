@@ -223,6 +223,7 @@ async def _async_main(browser: str, profile: str, campaign_id: str, cookies_json
                     fail=fail,
                     on_cleanup=on_cleanup,
                     on_message=on_message,
+                    sleep_time=sleep_time,
                     stats=stats,
                     use_yt_dlp_for_podcasts=use_yt_dlp_for_podcasts,
                     ydl=ydl,

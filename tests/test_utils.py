@@ -110,7 +110,7 @@ async def test_save_media_recovers_from_metadata_errors(method: Literal['get', '
     session = AsyncMock()
     session.get.side_effect = [error if method == 'get' else failed, valid, download]
 
-    await save(session, post)
+    await save(session, post, sleep_time=0)
 
     mock_write_bytes.assert_called_once_with(target, b'media content')
     assert session.get.await_args_list == [
@@ -163,7 +163,7 @@ async def test_save_images_writes_post_and_images(mocker: MockerFixture) -> None
     session.get = AsyncMock(
         side_effect=[unavailable, media1, image_response, media2, image_response])
 
-    await save_images(session, _image_post(image_order=['missing', 'id1', 'id2']))
+    await save_images(session, _image_post(image_order=['missing', 'id1', 'id2']), sleep_time=0)
     assert mock_write_bytes.call_count == 2
 
 
@@ -204,7 +204,7 @@ async def test_save_images_covers_webp_and_gif(mocker: MockerFixture) -> None:
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media1, image_response, media2, image_response])
 
-    await save_images(session, _image_post(image_order=['id1', 'id2']))
+    await save_images(session, _image_post(image_order=['id1', 'id2']), sleep_time=0)
     assert mock_write_bytes.call_count == 2
 
 
@@ -232,7 +232,7 @@ async def test_save_images_skips_null_content(mocker: MockerFixture) -> None:
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media_response, image_response])
 
-    await save_images(session, _image_post(id_='124', image_order=['id1']))
+    await save_images(session, _image_post(id_='124', image_order=['id1']), sleep_time=0)
     mock_write_text.assert_called_once()
     mock_write_bytes.assert_not_called()
 
@@ -278,7 +278,7 @@ async def test_save_images_raises_for_unknown_mimetype(mocker: MockerFixture) ->
     session.get = AsyncMock(side_effect=[media_response, image_response])
 
     with pytest.raises(UnknownMimetypeError, match='application/json'):
-        await save_images(session, _image_post(image_order=['id1']))
+        await save_images(session, _image_post(image_order=['id1']), sleep_time=0)
 
 
 def test_save_other_writes_json(mocker: MockerFixture) -> None:
@@ -334,7 +334,7 @@ async def test_save_podcast_audio_download(mocker: MockerFixture) -> None:
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media_response, audio_response])
 
-    result = await save_podcast(session, _podcast_post(id_='456'))
+    result = await save_podcast(session, _podcast_post(id_='456'), sleep_time=0)
     assert result['target_dir'] == Path('.', 'podcasts', '456')
     assert mock_write_text.call_count == 1
     assert mock_write_bytes.call_count == 1
@@ -363,7 +363,7 @@ async def test_save_podcast_audio_null_content(mocker: MockerFixture) -> None:
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media_response, audio_response])
 
-    await save_podcast(session, _podcast_post(id_='222'))
+    await save_podcast(session, _podcast_post(id_='222'), sleep_time=0)
     assert mock_write_text.call_count == 1
     mock_write_bytes.assert_not_called()
 
@@ -391,7 +391,7 @@ async def test_save_podcast_audio_non_binary_content_is_ignored(mocker: MockerFi
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media_response, audio_response])
 
-    await save_podcast(session, _podcast_post(id_='223'))
+    await save_podcast(session, _podcast_post(id_='223'), sleep_time=0)
     assert mock_write_text.call_count == 1
     mock_write_bytes.assert_not_called()
 
@@ -421,7 +421,7 @@ async def test_save_podcast_image_fallback(mocker: MockerFixture) -> None:
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media_response, image_response])
 
-    await save_podcast(session, _podcast_post(id_='789'))
+    await save_podcast(session, _podcast_post(id_='789'), sleep_time=0)
     assert mock_write_text.call_count == 1
     assert mock_write_bytes.call_count == 1
 
@@ -451,7 +451,7 @@ async def test_save_podcast_image_null_content(mocker: MockerFixture) -> None:
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media_response, image_response])
 
-    await save_podcast(session, _podcast_post(id_='333'))
+    await save_podcast(session, _podcast_post(id_='333'), sleep_time=0)
     assert mock_write_text.call_count == 1
     mock_write_bytes.assert_not_called()
 
@@ -479,7 +479,7 @@ async def test_save_podcast_no_original_image_or_download(mocker: MockerFixture)
     session = AsyncMock()
     session.get = AsyncMock(return_value=media_response)
 
-    await save_podcast(session, _podcast_post(id_='111'))
+    await save_podcast(session, _podcast_post(id_='111'), sleep_time=0)
     assert mock_write_text.call_count == 1
     mock_write_bytes.assert_not_called()
 
@@ -505,7 +505,7 @@ async def test_save_podcast_no_download_url_and_no_image_urls(mocker: MockerFixt
     session = AsyncMock()
     session.get = AsyncMock(return_value=media_response)
 
-    await save_podcast(session, _podcast_post(id_='444'))
+    await save_podcast(session, _podcast_post(id_='444'), sleep_time=0)
     assert mock_write_text.call_count == 1
     mock_write_bytes.assert_not_called()
 
@@ -533,7 +533,7 @@ async def test_save_podcast_no_file_name_uses_media_id(mocker: MockerFixture) ->
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[media_response, audio_response])
 
-    await save_podcast(session, _podcast_post(id_='555'))
+    await save_podcast(session, _podcast_post(id_='555'), sleep_time=0)
     assert mock_write_text.call_count == 1
     assert mock_write_bytes.call_count == 1
 
@@ -595,7 +595,7 @@ async def test_get_all_posts_next_key_missing(mocker: MockerFixture) -> None:
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[response1, response2])
 
-    posts = [x async for x in get_all_posts('campaign_id', session=session)]
+    posts = [x async for x in get_all_posts('campaign_id', session=session, sleep_time=0)]
     assert [x['id'] for x in posts] == ['1', '2']
 
 
@@ -679,7 +679,7 @@ async def test_get_all_posts_multiple_pages_with_next(mocker: MockerFixture) -> 
     session = AsyncMock()
     session.get = AsyncMock(side_effect=[response1, response2, response3])
 
-    posts = [x async for x in get_all_posts('campaign_id', session=session)]
+    posts = [x async for x in get_all_posts('campaign_id', session=session, sleep_time=0)]
     assert [x['id'] for x in posts] == ['1', '2', '3']
 
 
@@ -771,7 +771,172 @@ async def test_get_all_posts_reports_pagination_messages(mocker: MockerFixture) 
     session.get = AsyncMock(side_effect=[response1, response2])
     messages: list[str] = []
     posts = [
-        x async for x in get_all_posts('campaign_id', session=session, on_message=messages.append)
+        x async for x in get_all_posts(
+            'campaign_id', session=session, on_message=messages.append, sleep_time=0)
     ]
     assert [x['id'] for x in posts] == ['1', '2']
     assert messages == ['Fetching next page of posts...']
+
+
+async def test_get_all_posts_sleeps_between_pages(mocker: MockerFixture) -> None:
+    mock_sleep = mocker.patch('patreon_archiver.utils.sleep', new_callable=AsyncMock)
+    response1 = AsyncMock()
+    response1.json = Mock(
+        return_value={
+            'data': [{
+                'attributes': {
+                    'post_type': 'audio_embed',
+                    'url': 'uri1'
+                },
+                'id': '1',
+                'relationships': {}
+            }],
+            'links': {
+                'next': 'page2'
+            }
+        })
+    response1.raise_for_status = mocker.Mock()
+
+    response2 = AsyncMock()
+    response2.json = Mock(
+        return_value={
+            'data': [{
+                'attributes': {
+                    'post_type': 'audio_embed',
+                    'url': 'uri2'
+                },
+                'id': '2',
+                'relationships': {}
+            }],
+            'links': {
+                'next': 'page3'
+            }
+        })
+    response2.raise_for_status = mocker.Mock()
+
+    response3 = AsyncMock()
+    response3.json = Mock(
+        return_value={
+            'data': [{
+                'attributes': {
+                    'post_type': 'audio_embed',
+                    'url': 'uri3'
+                },
+                'id': '3',
+                'relationships': {}
+            }],
+            'links': {
+                'next': None
+            }
+        })
+    response3.raise_for_status = mocker.Mock()
+
+    session = AsyncMock()
+    session.get = AsyncMock(side_effect=[response1, response2, response3])
+
+    posts = [x async for x in get_all_posts('campaign_id', session=session)]
+    assert [x['id'] for x in posts] == ['1', '2', '3']
+    assert mock_sleep.await_args_list == [mocker.call(1), mocker.call(1)]
+
+
+@pytest.mark.parametrize(('sleep_time', 'expected_calls'), [(2.5, [2.5]), (0, [])])
+async def test_get_all_posts_respects_sleep_time(sleep_time: float, expected_calls: list[float],
+                                                 mocker: MockerFixture) -> None:
+    mock_sleep = mocker.patch('patreon_archiver.utils.sleep', new_callable=AsyncMock)
+    response1 = AsyncMock()
+    response1.json = Mock(
+        return_value={
+            'data': [{
+                'attributes': {
+                    'post_type': 'audio_embed',
+                    'url': 'uri1'
+                },
+                'id': '1',
+                'relationships': {}
+            }],
+            'links': {
+                'next': 'page2'
+            }
+        })
+    response1.raise_for_status = mocker.Mock()
+
+    response2 = AsyncMock()
+    response2.json = Mock(
+        return_value={
+            'data': [{
+                'attributes': {
+                    'post_type': 'audio_embed',
+                    'url': 'uri2'
+                },
+                'id': '2',
+                'relationships': {}
+            }],
+            'links': {
+                'next': None
+            }
+        })
+    response2.raise_for_status = mocker.Mock()
+
+    session = AsyncMock()
+    session.get = AsyncMock(side_effect=[response1, response2])
+
+    posts = [x async for x in get_all_posts('campaign_id', session=session, sleep_time=sleep_time)]
+    assert [x['id'] for x in posts] == ['1', '2']
+    assert mock_sleep.await_args_list == [mocker.call(value) for value in expected_calls]
+
+
+async def test_save_images_sleeps_between_requests(mocker: MockerFixture) -> None:
+    mock_sleep = mocker.patch('patreon_archiver.utils.sleep', new_callable=AsyncMock)
+    mocker.patch('pathlib.Path.is_file', return_value=False)
+    mocker.patch('pathlib.Path.write_text')
+    mocker.patch('pathlib.Path.write_bytes')
+    mocker.patch('anyio.Path.mkdir', new_callable=AsyncMock)
+
+    media1 = AsyncMock(spec=Response)
+    media1.json = Mock(
+        return_value={
+            'data': {
+                'attributes': {
+                    'image_urls': {
+                        'original': 'http://image1.com'
+                    },
+                    'mimetype': 'image/jpeg'
+                },
+                'id': 'id1'
+            }
+        })
+    image_response = AsyncMock()
+    image_response.content = b'image content'
+    session = AsyncMock()
+    session.get = AsyncMock(side_effect=[media1, image_response])
+
+    await save_images(session, _image_post(image_order=['id1']))
+    assert mock_sleep.await_args_list == [mocker.call(1), mocker.call(1)]
+
+
+async def test_save_podcast_sleeps_between_requests(mocker: MockerFixture) -> None:
+    mock_sleep = mocker.patch('patreon_archiver.utils.sleep', new_callable=AsyncMock)
+    mocker.patch('pathlib.Path.is_file', return_value=False)
+    mocker.patch('pathlib.Path.write_text')
+    mocker.patch('pathlib.Path.write_bytes')
+    mocker.patch('anyio.Path.mkdir', new_callable=AsyncMock)
+
+    media_response = AsyncMock(spec=Response)
+    media_response.json = Mock(
+        return_value={
+            'data': {
+                'attributes': {
+                    'download_url': 'http://example.com/audio.mp3',
+                    'file_name': 'episode.mp3',
+                    'mimetype': None
+                },
+                'id': 'media1'
+            }
+        })
+    audio_response = AsyncMock()
+    audio_response.content = b'audio'
+    session = AsyncMock()
+    session.get = AsyncMock(side_effect=[media_response, audio_response])
+
+    await save_podcast(session, _podcast_post(id_='456'))
+    assert mock_sleep.await_args_list == [mocker.call(1), mocker.call(1)]

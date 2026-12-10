@@ -735,3 +735,26 @@ def test_main_warning_task_cancelled_before_idle_fires(mocker: MockerFixture,
     assert ('Termination requested. Finishing the in-flight work. Press Ctrl+C '
             '(or send SIGTERM) again to force quit.') not in set_messages
     display.stop.assert_called_once()
+
+
+@pytest.mark.parametrize(('args', 'expected_sleep_time'), [(['12345'], 1),
+                                                           (['--sleep-time', '3', '12345'], 3)])
+def test_main_passes_sleep_time_to_run_workers(args: list[str], expected_sleep_time: int,
+                                               mocker: MockerFixture, runner: CliRunner) -> None:
+    mock_session = AsyncMock()
+    mock_session.cookies = []
+    mocker.patch('patreon_archiver.main.setup_session',
+                 new_callable=AsyncMock,
+                 return_value=mock_session)
+    mock_run_workers = mocker.patch('patreon_archiver.main.run_workers', new_callable=AsyncMock)
+    mock_ydl = AsyncMock()
+    mock_ydl.ydl = mocker.Mock()
+    mocker.patch('patreon_archiver.main.get_configured_yt_dlp', return_value=mock_ydl)
+    mocker.patch('patreon_archiver.main.chdir')
+    mocker.patch('pathlib.Path.mkdir')
+
+    result = runner.invoke(main, args)
+
+    assert result.exit_code == 0
+    assert mock_run_workers.await_args is not None
+    assert mock_run_workers.await_args.kwargs['sleep_time'] == expected_sleep_time
